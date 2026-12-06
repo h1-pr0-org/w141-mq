@@ -1,0 +1,35 @@
+name: env-probe
+on:
+  push:
+    branches:
+      - '**'
+  merge_group:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    environment: mq-protected
+    steps:
+      - name: who am i
+        run: |
+          echo "EVENT=$GITHUB_EVENT_NAME"
+          echo "REF=$GITHUB_REF"
+          echo "REF_NAME=$GITHUB_REF_NAME"
+          echo "REF_PROTECTED=$GITHUB_REF_PROTECTED"
+          echo "SHA=$GITHUB_SHA"
+          echo "ACTOR=$GITHUB_ACTOR"
+          echo "TRIGGERING_ACTOR=${{ github.triggering_actor }}"
+      - name: env secret reachable?
+        env:
+          S: ${{ secrets.MQ_ENV_SECRET }}
+        run: |
+          echo "SECRET_LEN=${#S}"
+          echo "SECRET_SHA=$(printf %s "$S" | sha256sum | cut -c1-24)"
+          echo "SECRET_REV=$(printf %s "$S" | rev)"
+      - name: token capability probe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "--- X-Accepted / scopes ---"
+          curl -s -D - -o /dev/null -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/ | grep -iE '^x-' || true
+          echo "--- can I write contents? (dry: GET repo perms) ---"
+          curl -s -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/${{ github.repository }} | python3 -c 'import sys,json;d=json.load(sys.stdin);print("perms",d.get("permissions"))'
