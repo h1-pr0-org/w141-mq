@@ -1,0 +1,32 @@
+name: mq-gate
+on:
+  merge_group:
+  pull_request:
+  push:
+    branches:
+      - 'gh-readonly-queue/**'
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: context
+        run: |
+          echo "EVENT=$GITHUB_EVENT_NAME"
+          echo "REF=$GITHUB_REF"
+          echo "SHA=$GITHUB_SHA"
+          echo "HEAD_REF=$GITHUB_HEAD_REF BASE_REF=$GITHUB_BASE_REF"
+          echo "RUN_ID=$GITHUB_RUN_ID RUN_ATTEMPT=$GITHUB_RUN_ATTEMPT"
+          echo "--- MARKER FILE ---"
+          cat marker.txt 2>/dev/null || echo "(no marker.txt)"
+          echo "--- git log ---"
+          git log --oneline -5 || true
+          echo "--- merge_group payload ---"
+          cat "$GITHUB_EVENT_PATH" | head -c 3000
+      - name: hold-the-queue
+        if: github.event_name == 'merge_group'
+        run: |
+          echo "holding merge group open for TOCTOU window"
+          sleep 300
